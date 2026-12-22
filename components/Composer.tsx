@@ -13,6 +13,8 @@ interface ComposerProps {
   onMove: (move: ButtonMove) => void;
   onSend: () => void;
   disabled: boolean;
+  showKeyHint: boolean;
+  onDismissKeyHint: () => void;
 }
 
 const MOVES: { move: ButtonMove; icon: IconName }[] = [
@@ -21,6 +23,13 @@ const MOVES: { move: ButtonMove; icon: IconName }[] = [
   { move: 'quote', icon: 'tag' },
   { move: 'ghost', icon: 'ghost' },
 ];
+
+const KEYS: Record<ButtonMove, string> = {
+  accept: 'A',
+  pushback: 'P',
+  quote: 'Q',
+  ghost: 'G',
+};
 
 function hintFor(move: ButtonMove, clientId: ClientId, req: RequestKind): string {
   switch (move) {
@@ -35,7 +44,17 @@ function hintFor(move: ButtonMove, clientId: ClientId, req: RequestKind): string
   }
 }
 
-export function Composer({ clientId, kindId, draft, onDraftChange, onMove, onSend, disabled }: ComposerProps) {
+export function Composer({
+  clientId,
+  kindId,
+  draft,
+  onDraftChange,
+  onMove,
+  onSend,
+  disabled,
+  showKeyHint,
+  onDismissKeyHint,
+}: ComposerProps) {
   const cfg = CLIENTS[clientId];
   const req = getKind(clientId, kindId);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -65,7 +84,34 @@ export function Composer({ clientId, kindId, draft, onDraftChange, onMove, onSen
 
   return (
     <div className="composer" style={{ ['--c' as string]: cfg.color, ['--c-soft' as string]: cfg.colorSoft }}>
-      <div className="quick-row" role="group" aria-label="Quick replies">
+      <div className="composer-inner">
+        {showKeyHint && (
+          <div className="key-hint" role="status">
+            <span className="key-hint-title">Keyboard shortcuts</span>
+            <span className="key-hint-item">
+              <kbd>A</kbd> Accept
+            </span>
+            <span className="key-hint-item">
+              <kbd>P</kbd> Push back
+            </span>
+            <span className="key-hint-item">
+              <kbd>Q</kbd> Quote extra
+            </span>
+            <span className="key-hint-item">
+              <kbd>G</kbd> Ghost
+            </span>
+            <span className="key-hint-note">or just type your reply.</span>
+            <button
+              type="button"
+              className="key-hint-x"
+              onClick={onDismissKeyHint}
+              aria-label="Dismiss shortcut tip"
+            >
+              <Icon name="x" size={11} />
+            </button>
+          </div>
+        )}
+        <div className="quick-row" role="group" aria-label="Quick replies">
         {MOVES.map(({ move, icon }) => (
           <button
             key={move}
@@ -73,7 +119,7 @@ export function Composer({ clientId, kindId, draft, onDraftChange, onMove, onSen
             className={`quick-btn quick-${move}`}
             onClick={() => onMove(move)}
             disabled={disabled}
-            title={`${BUTTON_LABELS[move]} — ${hintFor(move, clientId, req)}`}
+            title={`${BUTTON_LABELS[move]} — ${hintFor(move, clientId, req)} (shortcut: ${KEYS[move]})`}
           >
             <span className="quick-ic" aria-hidden="true">
               <Icon name={icon} size={17} />
@@ -82,6 +128,9 @@ export function Composer({ clientId, kindId, draft, onDraftChange, onMove, onSen
               <strong>{BUTTON_LABELS[move]}</strong>
               <small>{hintFor(move, clientId, req)}</small>
             </span>
+            <kbd className="quick-key" aria-hidden="true">
+              {KEYS[move]}
+            </kbd>
           </button>
         ))}
       </div>
@@ -116,8 +165,9 @@ export function Composer({ clientId, kindId, draft, onDraftChange, onMove, onSen
           title="Send reply (Enter)"
         >
           <Icon name="send" size={20} />
-        </button>
-      </form>
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

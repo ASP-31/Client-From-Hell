@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Achievement } from '@/lib/achievements';
 import { CLIENTS, CLIENT_ORDER, DAYS, modeLabel } from '@/lib/clients';
 import { dailyLabelFromKey } from '@/lib/format';
 import type { Outcome, StatusResponse } from '@/lib/types';
@@ -14,6 +15,8 @@ interface GameOverProps {
   cash: number;
   scope: number;
   clients: { id: (typeof CLIENT_ORDER)[number]; left: boolean; leftDay: number | null }[];
+  streak: number;
+  achievements: Achievement[];
   status: StatusResponse | null;
   statusFailed: boolean;
   busy: boolean;
@@ -113,6 +116,8 @@ export function GameOver({
   dailyKey,
   cash,
   clients,
+  streak,
+  achievements,
   status,
   statusFailed,
   busy,
@@ -243,7 +248,26 @@ export function GameOver({
               </span>
             );
           })}
+          {mode === 'daily' && streak > 0 && (
+            <span className="streak-pill over-streak" title="Your Daily Client streak">
+              <Icon name="flame" size={12} />
+              {streak}-day streak
+            </span>
+          )}
         </div>
+
+        {achievements.length > 0 && (
+          <div className="over-stickers" aria-label="Stickers earned this run">
+            <span className="over-stickers-title">Stickers earned</span>
+            <ul className="stickers-list">
+              {achievements.map((a) => (
+                <li key={a.id} className="sticker">
+                  {a.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="over-actions">
           <button ref={shareBtnRef} type="button" className="btn btn-primary btn-lg over-share" onClick={handleShare}>

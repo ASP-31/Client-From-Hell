@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { computeAchievements } from '@/lib/achievements';
 import { CLIENT_ORDER, DAYS, FREE_TEXT_MAX, getKind, modeLabel } from '@/lib/clients';
 import { dailyKeyFor, dailyLabelFromKey } from '@/lib/format';
 import { snapshotMeters } from '@/lib/mood';
@@ -14,6 +15,7 @@ import {
   syncSound,
 } from '@/lib/sound';
 import { clearRun, loadRun, saveRun } from '@/lib/storage';
+import { loadStreak, recordDailyPlay } from '@/lib/streak';
 import type {
   ButtonMove,
   ClientId,
@@ -35,6 +37,14 @@ import { Sidebar } from './Sidebar';
 
 type Phase = 'boot' | 'landing' | 'game' | 'over';
 type MoveInput = { type: ButtonMove } | { type: 'free'; text: string };
+
+/** Keyboard shortcuts for the four quick replies. */
+const SHORTCUT_MOVES: Record<string, ButtonMove> = {
+  a: 'accept',
+  p: 'pushback',
+  q: 'quote',
+  g: 'ghost',
+};
 
 interface PendingBubble {
   clientId: ClientId;
@@ -77,12 +87,20 @@ export function GameClient() {
   const [overError, setOverError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shake, setShake] = useState<Shake | null>(null);
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [confirmAbandon, setConfirmAbandon] = useState<'back' | 'newrun' | null>(null);
   const [soundOn, setSoundOn] = useState(false);
+  const [showSoundHint, setShowSoundHint] = useState(false);
+  const [showKeyHint, setShowKeyHint] = useState(false);
+  const [streak, setStreak] = useState(0);
 
   const flowRef = useRef(0);
   const shakeTimer = useRef<number | null>(null);
   const shakeNonce = useRef(0);
+  const soundHintDismissed = useRef(false);
+  const keyHintDismissed = useRef(false);
+  /* Browser Back guard: one extra history entry while a run is active. */
+  const historyGuard = useRef(false);
+  const playingRef = useRef(false);
 
   const triggerShake = useCallback((level: 'soft' | 'hard') => {
     shakeNonce.current += 1;
@@ -116,6 +134,7 @@ export function GameClient() {
     const sound = loadSoundEnabled();
     syncSound(sound);
     setSoundOn(sound);
+    setStreak(loadStreak(dailyKeyFor()));
     const saved = loadRun();
     if (saved) {
       setState(saved);
@@ -133,20 +152,81 @@ export function GameClient() {
 
   /* ---------------- close the abandon dialog with Escape ---------------- */
   useEffect(() => {
-    if (!confirmAbandon) return;
+    if (confirmAbandon === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setConfirmAbandon(false);
+      if (e.key === 'Escape') setConfirmAbandon(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [confirmAbandon]);
 
+  /* ---------------- browser Back: ask before leaving a run ---------------- */
+  useEffect(() => {
+    playingRef.current = phase === 'game' && state?.status === 'playing';
+  }, [phase, state?.status]);
+
+  useEffect(() => {
+    if (phase !== 'game' || state?.status !== 'playing' || historyGuard.current) return;
+    historyGuard.current = true;
+    window.history.pushState({ cfh: 'game' }, '');
+  }, [phase, state?.status]);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (!historyGuard.current) return;
+      if (playingRef.current) {
+        // Put the guard entry back so the next Back press is caught too.
+        window.history.pushState({ cfh: 'game' }, '');
+        setConfirmAbandon('back');
+      } else {
+        // The guard entry was already used up. Do not step back again on leave.
+        historyGuard.current = false;
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const toggleSound = useCallback(() => {
     const next = !soundOn;
     setSoundEnabled(next);
     setSoundOn(next);
+    soundHintDismissed.current = true;
+    setShowSoundHint(false);
     if (next) playPop();
   }, [soundOn]);
+
+  const dismissSoundHint = useCallback(() => {
+    soundHintDismissed.current = true;
+    setShowSoundHint(false);
+  }, []);
+
+  /* Point at the Sound off button when a run starts, then get out of the way. */
+  useEffect(() => {
+    if (phase !== 'game' || soundOn || soundHintDismissed.current) return;
+    setShowSoundHint(true);
+    const timer = window.setTimeout(() => {
+      soundHintDismissed.current = true;
+      setShowSoundHint(false);
+    }, 9000);
+    return () => window.clearTimeout(timer);
+  }, [phase, soundOn]);
+
+  const dismissKeyHint = useCallback(() => {
+    keyHintDismissed.current = true;
+    setShowKeyHint(false);
+  }, []);
+
+  /* Show the A / P / Q / G keys when a run starts, until the first reply or a few seconds. */
+  useEffect(() => {
+    if (phase !== 'game' || keyHintDismissed.current) return;
+    setShowKeyHint(true);
+    const timer = window.setTimeout(() => {
+      keyHintDismissed.current = true;
+      setShowKeyHint(false);
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   const adoptProviders = useCallback((providers: TurnResponse['providers']) => {
     setStatus((prev) => {
@@ -188,8 +268,9 @@ export function GameClient() {
         setDraft('');
         setError(null);
         setShake(null);
-        setConfirmAbandon(false);
+        setConfirmAbandon(null);
         saveRun(turn.state);
+        if (mode === 'daily') setStreak(recordDailyPlay(turn.state.dailyKey ?? dailyKeyFor()));
         setPhase('game');
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Could not open your inbox. Try again.';
@@ -221,6 +302,10 @@ export function GameClient() {
       const flow = ++flowRef.current;
       setError(null);
       setAwaiting(true);
+      if (!keyHintDismissed.current) {
+        keyHintDismissed.current = true;
+        setShowKeyHint(false);
+      }
       setPendingBubble({ clientId, move: move.type, text });
       setTypingClient(clientId);
       playPop();
@@ -336,9 +421,34 @@ export function GameClient() {
     [submitMove],
   );
 
+  /* Keyboard shortcuts: A = accept, P = push back, Q = quote, G = ghost. */
+  useEffect(() => {
+    if (phase !== 'game' || !state || state.status !== 'playing' || awaiting || !pendingShown || confirmAbandon !== null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target) {
+        if (target.isContentEditable) return;
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      }
+      const move = SHORTCUT_MOVES[e.key.toLowerCase()];
+      if (!move) return;
+      e.preventDefault();
+      void submitMove({ type: move });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, state, awaiting, pendingShown, confirmAbandon, submitMove]);
+
   /* ------------------------------ abandon / home ------------------------------ */
   const resetToLanding = useCallback(() => {
     flowRef.current += 1;
+    if (historyGuard.current) {
+      historyGuard.current = false;
+      playingRef.current = false;
+      window.history.back();
+    }
     clearRun();
     setState(null);
     setMeters(null);
@@ -352,7 +462,7 @@ export function GameClient() {
     setOverError(null);
     setLandingError(null);
     setShake(null);
-    setConfirmAbandon(false);
+    setConfirmAbandon(null);
     setPhase('landing');
     void refreshStatus();
   }, [refreshStatus]);
@@ -375,6 +485,7 @@ export function GameClient() {
         statusFailed={statusFailed}
         starting={starting}
         error={landingError}
+        streak={streak}
         onStart={(mode) => void startGame(mode)}
       />
     );
@@ -386,7 +497,7 @@ export function GameClient() {
   const modeBadge =
     state.mode === 'daily' ? `Daily Client${dailyLabel ? ` · ${dailyLabel}` : ''}` : modeLabel(state.mode);
   const typingLabel = pendingBubble?.move === 'free' ? 'reading your reply…' : 'typing…';
-  const shellInert = phase === 'over' || confirmAbandon;
+  const shellInert = phase === 'over' || confirmAbandon !== null;
 
   return (
     <div
@@ -398,7 +509,7 @@ export function GameClient() {
           <BrandMark
             compact
             onClick={() => {
-              if (playing) setConfirmAbandon(true);
+              if (playing) setConfirmAbandon('back');
               else resetToLanding();
             }}
             label={playing ? 'Back to start — asks before abandoning this run' : 'Back to start'}
@@ -410,21 +521,37 @@ export function GameClient() {
         </div>
         <div className="topbar-right">
           <AiPill status={status} failed={statusFailed} />
-          <button
-            type="button"
-            className="newrun-btn sound-btn"
-            onClick={toggleSound}
-            aria-pressed={soundOn}
-            aria-label={soundOn ? 'Sound on. Mute sound.' : 'Sound off. Turn sound on.'}
-            title={soundOn ? 'Sound on' : 'Sound off'}
-          >
-            <Icon name={soundOn ? 'volume' : 'volumeOff'} size={14} />
-            <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
-          </button>
+          <div className="sound-wrap">
+            <button
+              type="button"
+              className="newrun-btn sound-btn"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              aria-label={soundOn ? 'Sound on. Mute sound.' : 'Sound off. Turn sound on.'}
+              title={soundOn ? 'Sound on' : 'Sound off'}
+            >
+              <Icon name={soundOn ? 'volume' : 'volumeOff'} size={14} />
+              <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
+            </button>
+            {showSoundHint && !soundOn && (
+              <div className="sound-hint" role="status">
+                <span className="sound-hint-arrow" aria-hidden="true" />
+                <span>Sound is off. Click the speaker to turn it on.</span>
+                <button
+                  type="button"
+                  className="sound-hint-x"
+                  onClick={dismissSoundHint}
+                  aria-label="Dismiss sound tip"
+                >
+                  <Icon name="x" size={11} />
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="newrun-btn"
-            onClick={() => setConfirmAbandon(true)}
+            onClick={() => setConfirmAbandon('newrun')}
             disabled={awaiting || !playing}
             title="Abandon this run and start over"
           >
@@ -463,6 +590,8 @@ export function GameClient() {
             onMove={onQuickMove}
             onSend={onSendDraft}
             disabled={awaiting || !pendingShown || !playing}
+            showKeyHint={showKeyHint}
+            onDismissKeyHint={dismissKeyHint}
           />
         </section>
 
@@ -481,6 +610,13 @@ export function GameClient() {
             left: state.clients[id].left,
             leftDay: state.clients[id].leftDay,
           }))}
+          streak={streak}
+          achievements={computeAchievements({
+            stats: state.stats,
+            outcome: state.outcome,
+            cash: state.cash,
+            clients: CLIENT_ORDER.map((id) => ({ left: state.clients[id].left })),
+          })}
           status={status}
           statusFailed={statusFailed}
           busy={starting !== null}
@@ -491,20 +627,24 @@ export function GameClient() {
         />
       )}
 
-      {confirmAbandon && playing && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="abandon-title" onClick={() => setConfirmAbandon(false)}>
+      {confirmAbandon !== null && playing && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="abandon-title" onClick={() => setConfirmAbandon(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <span className="modal-kicker">
               <Icon name="warn" size={14} /> Day {Math.max(1, Math.min(state.day, DAYS))} of {DAYS}
             </span>
-            <h2 id="abandon-title">Abandon this run?</h2>
-            <p>Your progress will be gone. The clients will pretend they never met you.</p>
+            <h2 id="abandon-title">{confirmAbandon === 'back' ? 'Leave this game?' : 'Abandon this run?'}</h2>
+            <p>
+              {confirmAbandon === 'back'
+                ? 'You will go back to the home screen. Your progress this run will be gone.'
+                : 'Your progress will be gone. The clients will pretend they never met you.'}
+            </p>
             <div className="modal-actions">
-              <button type="button" className="btn btn-primary" onClick={() => setConfirmAbandon(false)} autoFocus>
+              <button type="button" className="btn btn-primary" onClick={() => setConfirmAbandon(null)} autoFocus>
                 Keep playing
               </button>
               <button type="button" className="btn btn-danger" onClick={resetToLanding}>
-                Abandon run
+                {confirmAbandon === 'back' ? 'Leave game' : 'Abandon run'}
               </button>
             </div>
           </div>

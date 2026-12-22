@@ -1,7 +1,9 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { CLIENTS, CLIENT_ORDER, DAYS, modeLabel } from '@/lib/clients';
 import { dailyLabelFromKey } from '@/lib/format';
+import { playPop } from '@/lib/sound';
 import type { GameMode, Mood, StatusResponse } from '@/lib/types';
 import { Avatar } from './Avatar';
 import { AiPill, aiSummary } from './Meters';
@@ -12,29 +14,58 @@ interface LandingProps {
   statusFailed: boolean;
   starting: GameMode | null;
   error: string | null;
+  streak: number;
   onStart: (mode: GameMode) => void;
 }
 
 const CAST_MOODS: Record<string, Mood> = { logo: 'happy', nextweek: 'neutral', quickcall: 'happy' };
 
-const MOVES: { name: string; icon: IconName; hint: string; tone: string }[] = [
-  { name: 'Accept', icon: 'check', hint: 'Scope up, mood up', tone: 'accept' },
-  { name: 'Push back', icon: 'hand', hint: 'Scope down, mood down', tone: 'pushback' },
-  { name: 'Quote extra', icon: 'tag', hint: 'Risk it for cash', tone: 'quote' },
-  { name: 'Ghost', icon: 'ghost', hint: 'A gamble', tone: 'ghost' },
+const MOVES: { name: string; icon: IconName; hint: string; tone: string; key: string }[] = [
+  { name: 'Accept', icon: 'check', hint: 'Scope up, mood up', tone: 'accept', key: 'A' },
+  { name: 'Push back', icon: 'hand', hint: 'Scope down, mood down', tone: 'pushback', key: 'P' },
+  { name: 'Quote extra', icon: 'tag', hint: 'Risk it for cash', tone: 'quote', key: 'Q' },
+  { name: 'Ghost', icon: 'ghost', hint: 'A gamble', tone: 'ghost', key: 'G' },
 ];
 
-export function Landing({ status, statusFailed, starting, error, onStart }: LandingProps) {
+export function Landing({ status, statusFailed, starting, error, streak, onStart }: LandingProps) {
   const dailyKey = status?.dailyKey ?? null;
   const dailyLabel = status?.dailyLabel ?? (dailyKey ? dailyLabelFromKey(dailyKey) : null);
   const ai = aiSummary(status, statusFailed);
   const busy = starting !== null;
 
+  /* Easter egg: five quick clicks on the logo make it bigger. Mr. Logo would approve. */
+  const [logoBig, setLogoBig] = useState(false);
+  const logoTaps = useRef<number[]>([]);
+  const onLogoTap = () => {
+    if (logoBig) return;
+    const now = Date.now();
+    const taps = [...logoTaps.current.filter((t) => now - t < 2500), now];
+    logoTaps.current = taps;
+    if (taps.length >= 5) {
+      logoTaps.current = [];
+      setLogoBig(true);
+      playPop();
+    }
+  };
+
   return (
     <main className="landing">
       <header className="landing-top">
-        <BrandMark />
+        <div className="landing-top-left">
+          <BrandMark
+            onClick={onLogoTap}
+            big={logoBig}
+            label={logoBig ? 'Mr. Logo approves' : 'Client From Hell logo'}
+          />
+          {logoBig && <span className="logo-big-note">Make the logo bigger, they said.</span>}
+        </div>
         <div className="landing-top-right">
+          {streak > 0 && (
+            <span className="streak-pill" title="You played the Daily Client on back-to-back days">
+              <Icon name="flame" size={12} />
+              {streak}-day streak
+            </span>
+          )}
           <AiPill status={status} failed={statusFailed} />
         </div>
       </header>
@@ -158,6 +189,9 @@ export function Landing({ status, statusFailed, starting, error, onStart }: Land
                 <strong>{m.name}</strong>
                 <small>{m.hint}</small>
               </span>
+              <kbd className="move-key" title={`Keyboard shortcut: ${m.key}`}>
+                {m.key}
+              </kbd>
             </li>
           ))}
           <li className="move-item move-type" data-tone="type">

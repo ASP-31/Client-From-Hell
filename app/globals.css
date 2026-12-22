@@ -426,10 +426,9 @@ textarea {
 .landing {
   position: relative;
   isolation: isolate;
+  width: 100%;
   min-height: 100dvh;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 20px clamp(18px, 4vw, 48px) 30px;
+  padding: 20px clamp(18px, 2.4vw, 40px) 30px;
   display: flex;
   flex-direction: column;
   gap: clamp(30px, 4.6vw, 54px);
@@ -454,6 +453,9 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
 }
 
 .landing-top-right {
@@ -467,6 +469,9 @@ textarea {
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
   gap: clamp(26px, 4vw, 52px);
   align-items: center;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
 }
 
 .hero-copy {
@@ -769,6 +774,8 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px 24px;
+  max-width: 1500px;
+  margin-inline: auto;
 }
 
 .moves-head h2 {
@@ -787,7 +794,8 @@ textarea {
 
 .moves-list {
   list-style: none;
-  margin: 20px 0 0;
+  margin: 20px auto 0;
+  max-width: 1500px;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -856,12 +864,31 @@ textarea {
   color: rgba(255, 246, 230, 0.68);
 }
 
+.move-key {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1.5px solid rgba(255, 246, 230, 0.5);
+  border-radius: 6px;
+  background: rgba(255, 246, 230, 0.1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #fff6e6;
+}
+
 .landing-foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px 20px;
-  margin-top: auto;
+  width: 100%;
+  max-width: 1560px;
+  margin: auto auto 0;
   padding-top: 16px;
   border-top: 1.5px dashed rgba(28, 22, 19, 0.24);
   font-family: var(--font-mono);
@@ -980,13 +1007,11 @@ textarea {
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 1340px;
-  margin: 0 auto;
-  padding: 16px 22px 18px;
+  padding: 16px clamp(12px, 1.6vw, 24px) 18px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 352px;
+  grid-template-columns: minmax(0, 1fr) clamp(352px, 24vw, 470px);
   grid-template-rows: minmax(0, 1fr);
-  gap: 18px;
+  gap: clamp(14px, 1.4vw, 22px);
 }
 
 /* --------------------------------------------------------------------------
@@ -1039,7 +1064,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 790px;
+  max-width: 1040px;
   margin: 0 auto;
   width: 100%;
 }
@@ -1079,7 +1104,7 @@ textarea {
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  max-width: min(82%, 620px);
+  max-width: min(82%, 760px);
 }
 
 .msg-player .msg-body {
@@ -1167,7 +1192,7 @@ textarea {
 }
 
 .msg-client.is-reaction .msg-body {
-  max-width: min(86%, 640px);
+  max-width: min(86%, 760px);
 }
 
 .bubble-player {
@@ -1558,6 +1583,15 @@ textarea {
   background: #fff7e9;
   border-top: 2px solid var(--ink);
   box-shadow: 0 -8px 18px rgba(28, 22, 19, 0.05);
+}
+
+.composer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
 }
 
 .quick-row {
@@ -3658,5 +3692,286 @@ textarea {
   .shake-soft,
   .shake-hard {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   EXTRAS: keyboard hints, streak, stickers, sound tip, logo egg
+   ========================================================================== */
+
+.key-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 9px 7px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff1c7;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  animation: hint-pop 0.3s var(--ease-bounce) both;
+}
+
+.key-hint-title {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.key-hint-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.key-hint-item kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--card-pure);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.key-hint-note {
+  color: var(--ink-soft);
+}
+
+.key-hint-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border: 1.5px solid rgba(28, 22, 19, 0.4);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.key-hint-x:hover {
+  background: rgba(28, 22, 19, 0.1);
+}
+
+.quick-key {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 5px;
+  border: 1.5px solid rgba(28, 22, 19, 0.35);
+  border-radius: 5px;
+  background: rgba(255, 246, 230, 0.7);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.35;
+  opacity: 0.7;
+}
+
+.landing-top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-big {
+  gap: 12px;
+}
+
+.brand-big .brand-name {
+  font-size: 28px;
+}
+
+.brand-big svg {
+  animation: brand-grow 0.55s var(--ease-bounce) both;
+}
+
+@keyframes brand-grow {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  45% {
+    transform: scale(1.22) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.logo-big-note {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--flame-ink);
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffd9cc;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.streak-pill svg {
+  flex: none;
+}
+
+.over-stickers {
+  margin-top: 14px;
+}
+
+.over-stickers-title {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.stickers-list {
+  list-style: none;
+  margin: 7px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sticker {
+  padding: 5px 11px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--yellow);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  transform: rotate(-1.5deg);
+}
+
+.sticker:nth-child(3n + 1) {
+  background: #d9f0ea;
+  transform: rotate(1.4deg);
+}
+
+.sticker:nth-child(3n + 2) {
+  background: #ffe3d8;
+  transform: rotate(-1deg);
+}
+
+.sticker:nth-child(3n) {
+  background: #fff1c7;
+  transform: rotate(1.6deg);
+}
+
+.sound-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sound-hint {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(260px, 78vw);
+  padding: 8px 9px 8px 11px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff6e6;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 3px 3px 0 rgba(28, 22, 19, 0.25);
+  animation: hint-pop 0.3s var(--ease-bounce) both;
+}
+
+.sound-hint-arrow {
+  position: absolute;
+  top: -7px;
+  right: 20px;
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+.sound-hint-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 246, 230, 0.16);
+  color: inherit;
+  cursor: pointer;
+}
+
+.sound-hint-x:hover {
+  background: rgba(255, 246, 230, 0.32);
+}
+
+@keyframes hint-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .quick-key {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .brand-big .brand-name {
+    font-size: 23px;
+  }
+
+  .brand-big svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .logo-big-note {
+    display: none;
   }
 }

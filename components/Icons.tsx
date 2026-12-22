@@ -271,24 +271,27 @@ export function BrandMark({
   compact = false,
   onClick,
   label,
+  big = false,
 }: {
   compact?: boolean;
   onClick?: () => void;
   label?: string;
+  big?: boolean;
 }) {
   const content = (
     <>
-      <BrandFlame size={compact ? 30 : 38} />
+      <BrandFlame size={big ? 64 : compact ? 30 : 38} />
       <span className="brand-name">
         Client <span className="brand-hell">From Hell</span>
       </span>
     </>
   );
+  const className = `brand${compact ? ' brand-compact' : ''}${big ? ' brand-big' : ''}${onClick ? ' brand-btn' : ''}`;
   if (onClick) {
     return (
       <button
         type="button"
-        className={`brand brand-btn${compact ? ' brand-compact' : ''}`}
+        className={className}
         onClick={onClick}
         title={label ?? 'Back to start'}
         aria-label={label ?? 'Client From Hell — back to start'}
@@ -297,5 +300,5 @@ export function BrandMark({
       </button>
     );
   }
-  return <span className={`brand${compact ? ' brand-compact' : ''}`}>{content}</span>;
+  return <span className={className}>{content}</span>;
 }
