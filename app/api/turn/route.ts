@@ -1,4 +1,4 @@
-import { aiProviders, generateTurn, summarizeMoveForNarrate } from '@/lib/ai';
+import { aiProviders, generateTurn, summarizeMoveForNarrate, verifyGeminiKey } from '@/lib/ai';
 import { FREE_TEXT_MAX } from '@/lib/clients';
 import {
   briefFor,
@@ -59,15 +59,22 @@ export async function POST(req: Request): Promise<Response> {
   /* ---------------------------- status ---------------------------- */
   if (action === 'status') {
     const dailyKey = dailyKeyFor();
+    const geminiCheck = await verifyGeminiKey();
+    const fallbackNote =
+      geminiCheck === 'ok'
+        ? null
+        : geminiCheck === 'invalid'
+          ? 'Gemini rejected the API key — running on built-in scripted clients.'
+          : geminiCheck === 'unreachable'
+            ? 'Could not reach Gemini to check the key — turns fall back to scripted clients if calls fail.'
+            : 'No AI keys detected — running on built-in scripted clients.';
     const payload: StatusResponse = {
       ok: true,
       providers,
+      geminiCheck,
       dailyKey,
       dailyLabel: dailyLabelFromKey(dailyKey),
-      fallbackNote:
-        providers.gemini || providers.groq
-          ? null
-          : 'No AI keys detected — running on built-in scripted clients.',
+      fallbackNote,
     };
     return Response.json(payload);
   }
@@ -80,7 +87,7 @@ export async function POST(req: Request): Promise<Response> {
 
     let message = '';
     let source: AiSource = 'scripted';
-    if (providers.gemini || providers.groq) {
+    if (providers.gemini) {
       const ai = await generateTurn({
         mode: 'opening',
         state,
@@ -128,7 +135,7 @@ export async function POST(req: Request): Promise<Response> {
     let finalState: GameState;
     let stage: ReturnType<typeof meterStateOf>;
     let source: AiSource = 'scripted';
-    const hasAi = providers.gemini || providers.groq;
+    const hasAi = providers.gemini;
 
     if (move.type === 'free') {
       const nextBrief = peekNextBrief(state);

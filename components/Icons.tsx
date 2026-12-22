@@ -32,7 +32,9 @@ export type IconName =
   | 'arrowRight'
   | 'bolt'
   | 'xSocial'
-  | 'door';
+  | 'door'
+  | 'volume'
+  | 'volumeOff';
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
@@ -167,6 +169,18 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
       <path d="M10 17l5-5-5-5M15 12H3" />
     </>
   ),
+  volume: (
+    <>
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+    </>
+  ),
+  volumeOff: (
+    <>
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      <path d="m22 9-6 6M16 9l6 6" />
+    </>
+  ),
 };
 
 const FILLED_PATHS: Partial<Record<IconName, ReactNode>> = {
@@ -253,13 +267,35 @@ export function BrandFlame({ size = 36, ...rest }: { size?: number } & SVGProps<
   );
 }
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className={`brand${compact ? ' brand-compact' : ''}`}>
+export function BrandMark({
+  compact = false,
+  onClick,
+  label,
+}: {
+  compact?: boolean;
+  onClick?: () => void;
+  label?: string;
+}) {
+  const content = (
+    <>
       <BrandFlame size={compact ? 30 : 38} />
       <span className="brand-name">
         Client <span className="brand-hell">From Hell</span>
       </span>
-    </span>
+    </>
   );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={`brand brand-btn${compact ? ' brand-compact' : ''}`}
+        onClick={onClick}
+        title={label ?? 'Back to start'}
+        aria-label={label ?? 'Client From Hell — back to start'}
+      >
+        {content}
+      </button>
+    );
+  }
+  return <span className={`brand${compact ? ' brand-compact' : ''}`}>{content}</span>;
 }

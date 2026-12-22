@@ -5,6 +5,14 @@ import { CLIENT_ORDER, DAYS, FREE_TEXT_MAX, getKind, modeLabel } from '@/lib/cli
 import { dailyKeyFor, dailyLabelFromKey } from '@/lib/format';
 import { snapshotMeters } from '@/lib/mood';
 import { buttonReplyText } from '@/lib/replies';
+import {
+  loadSoundEnabled,
+  playBuzz,
+  playCoin,
+  playPop,
+  setSoundEnabled,
+  syncSound,
+} from '@/lib/sound';
 import { clearRun, loadRun, saveRun } from '@/lib/storage';
 import type {
   ButtonMove,
@@ -70,6 +78,7 @@ export function GameClient() {
   const [error, setError] = useState<string | null>(null);
   const [shake, setShake] = useState<Shake | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
 
   const flowRef = useRef(0);
   const shakeTimer = useRef<number | null>(null);
@@ -104,6 +113,9 @@ export function GameClient() {
   /* ---------------- boot: load saved run + AI status ---------------- */
   useEffect(() => {
     void refreshStatus();
+    const sound = loadSoundEnabled();
+    syncSound(sound);
+    setSoundOn(sound);
     const saved = loadRun();
     if (saved) {
       setState(saved);
@@ -128,6 +140,13 @@ export function GameClient() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [confirmAbandon]);
+
+  const toggleSound = useCallback(() => {
+    const next = !soundOn;
+    setSoundEnabled(next);
+    setSoundOn(next);
+    if (next) playPop();
+  }, [soundOn]);
 
   const adoptProviders = useCallback((providers: TurnResponse['providers']) => {
     setStatus((prev) => {
@@ -204,6 +223,7 @@ export function GameClient() {
       setAwaiting(true);
       setPendingBubble({ clientId, move: move.type, text });
       setTypingClient(clientId);
+      playPop();
       if (move.type === 'free') setDraft('');
 
       let turn: TurnResponse;
@@ -259,6 +279,11 @@ export function GameClient() {
       const patienceDiff = turn.stage.clients[clientId].patience - prevMeters.clients[clientId].patience;
       const quitNow = turn.stage.clients[clientId].left && !prevMeters.clients[clientId].left;
       const cashDiff1 = turn.stage.cash - prevMeters.cash;
+      const patienceDrop1 = CLIENT_ORDER.some(
+        (id) => turn.stage.clients[id].patience < prevMeters.clients[id].patience,
+      );
+      if (cashDiff1 > 0) playCoin();
+      if (patienceDrop1) playBuzz();
       if (turn.stage.scope >= 100 || quitNow || turn.stage.cash <= 0 || patienceDiff <= -18) triggerShake('hard');
       else if (scopeDiff >= 8 || patienceDiff <= -10 || Math.abs(cashDiff1) >= 25) triggerShake('soft');
 
@@ -268,6 +293,12 @@ export function GameClient() {
       if (beat2 > 0) {
         setVisibleCount(base + beat1 + beat2);
         setMeters(afterNight);
+        const cashDiff2 = afterNight.cash - turn.stage.cash;
+        const patienceDrop2 = CLIENT_ORDER.some(
+          (id) => afterNight.clients[id].patience < turn.stage.clients[id].patience,
+        );
+        if (cashDiff2 > 0) playCoin();
+        if (patienceDrop2) playBuzz();
         if (ended && afterNight.cash <= 0) triggerShake('hard');
         else if (!ended && afterNight.cash - turn.stage.cash <= -25) triggerShake('soft');
       }
@@ -364,7 +395,14 @@ export function GameClient() {
     >
       <header className="topbar" inert={shellInert ? true : undefined}>
         <div className="topbar-left">
-          <BrandMark compact />
+          <BrandMark
+            compact
+            onClick={() => {
+              if (playing) setConfirmAbandon(true);
+              else resetToLanding();
+            }}
+            label={playing ? 'Back to start — asks before abandoning this run' : 'Back to start'}
+          />
           <span className="mode-tag" data-mode={state.mode} title={state.mode === 'daily' ? 'Everyone gets the same run today' : 'A fresh randomised run'}>
             <Icon name={state.mode === 'daily' ? 'clock' : 'refresh'} size={12} />
             {modeBadge}
@@ -372,6 +410,17 @@ export function GameClient() {
         </div>
         <div className="topbar-right">
           <AiPill status={status} failed={statusFailed} />
+          <button
+            type="button"
+            className="newrun-btn sound-btn"
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            aria-label={soundOn ? 'Sound on. Mute sound.' : 'Sound off. Turn sound on.'}
+            title={soundOn ? 'Sound on' : 'Sound off'}
+          >
+            <Icon name={soundOn ? 'volume' : 'volumeOff'} size={14} />
+            <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
+          </button>
           <button
             type="button"
             className="newrun-btn"

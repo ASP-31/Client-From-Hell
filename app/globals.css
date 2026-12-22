@@ -153,6 +153,26 @@ textarea {
   font-size: 18px;
 }
 
+.brand-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.brand-btn:hover {
+  transform: translateY(-1px);
+}
+
+.brand-btn:active {
+  transform: translateY(1px);
+}
+
 /* --------------------------------------------------------------------------
    AI status pill + mood tags
    -------------------------------------------------------------------------- */
@@ -3306,6 +3326,14 @@ textarea {
   }
 
   .newrun-btn {
+    padding: 7px 8px;
+  }
+
+  .sound-btn span {
+    display: none;
+  }
+
+  .sound-btn {
     padding: 7px 8px;
   }
 

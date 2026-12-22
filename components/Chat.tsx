@@ -16,7 +16,7 @@ interface ChatProps {
   typingLabel?: string;
 }
 
-const SOURCE_LABEL: Record<string, string> = { gemini: 'Gemini', groq: 'Groq' };
+const SOURCE_LABEL: Record<string, string> = { gemini: 'Gemini' };
 
 function Speaking({ clientId, mood, reaction, badge }: { clientId: ClientId; mood: Mood; reaction?: boolean; badge?: string }) {
   return (

@@ -19,11 +19,10 @@ export type Verdict =
   | 'rude'
   | 'off_topic';
 
-export type AiSource = 'gemini' | 'groq' | 'scripted';
+export type AiSource = 'gemini' | 'scripted';
 
 export interface AiProviders {
   gemini: boolean;
-  groq: boolean;
 }
 
 export interface Invoice {
@@ -200,9 +199,12 @@ export interface TurnResponse {
   providers: AiProviders;
 }
 
+export type GeminiCheck = 'ok' | 'invalid' | 'unreachable' | 'off';
+
 export interface StatusResponse {
   ok: true;
   providers: AiProviders;
+  geminiCheck?: GeminiCheck;
   dailyKey: string;
   dailyLabel: string;
   fallbackNote: string | null;

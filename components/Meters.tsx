@@ -15,19 +15,25 @@ export function aiSummary(status: StatusResponse | null, failed: boolean): { lab
       title: failed ? 'Could not reach the game server.' : 'Checking which AI providers are configured…',
     };
   }
-  const { gemini, groq } = status.providers;
-  if (gemini && groq) {
-    return {
-      label: 'AI live · Gemini + Groq',
-      live: true,
-      title: 'Client messages and free-text judging are written by Gemini, with Groq as backup.',
-    };
-  }
-  if (gemini) {
-    return { label: 'AI live · Gemini', live: true, title: 'Client messages and free-text judging are written by Gemini.' };
-  }
-  if (groq) {
-    return { label: 'AI live · Groq', live: true, title: 'Client messages and free-text judging are written by Groq.' };
+  if (status.providers.gemini) {
+    const check = status.geminiCheck ?? 'ok';
+    if (check === 'ok') {
+      return { label: 'AI live · Gemini', live: true, title: 'Client messages and free-text judging are written by Gemini. The key was checked with Google.' };
+    }
+    if (check === 'invalid') {
+      return {
+        label: 'AI key invalid · Scripted',
+        live: false,
+        title: 'GEMINI_API_KEY is set, but Google rejected it. The game uses the built-in scripted lines and keyword judge. Fix the key and redeploy.',
+      };
+    }
+    if (check === 'unreachable') {
+      return {
+        label: 'AI check failed · Scripted',
+        live: false,
+        title: 'Could not reach Gemini to check the key. If Gemini calls fail, the game falls back to the scripted lines and keyword judge.',
+      };
+    }
   }
   return {
     label: 'Scripted mode',

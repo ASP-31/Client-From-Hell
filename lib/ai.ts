@@ -11,26 +11,23 @@ import type {
   AiSource,
   ButtonMove,
   GameState,
+  GeminiCheck,
   Mood,
   Verdict,
 } from './types';
 
 const GEMINI_TIMEOUT_MS = 5500;
-const GROQ_TIMEOUT_MS = 5000;
+const GEMINI_CHECK_TIMEOUT_MS = 4000;
+const GEMINI_CHECK_TTL_MS = 60_000;
 
 export function aiProviders(): AiProviders {
   return {
     gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    groq: Boolean(process.env.GROQ_API_KEY?.trim()),
   };
 }
 
 function geminiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-}
-
-function groqModel(): string {
-  return process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
 }
 
 /* ------------------------------------------------------------------ */
@@ -264,45 +261,45 @@ async function callGemini(
   }
 }
 
-async function callGroq(
-  apiKey: string,
-  system: string,
-  user: string,
-  temperature: number,
-  maxTokens: number,
-): Promise<string | null> {
-  const res = await postJson(
-    'https://api.groq.com/openai/v1/chat/completions',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: groqModel(),
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-        temperature,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-      }),
-    },
-    GROQ_TIMEOUT_MS,
-  );
-  if (!res || !res.ok) {
-    if (res) console.warn('[ai] groq http', res.status, res.body.slice(0, 240));
-    return null;
+/* ------------------------------------------------------------------ */
+/* Key check (used by the status action)                               */
+/* ------------------------------------------------------------------ */
+
+let geminiCheckCache: { key: string; result: GeminiCheck; at: number } | null = null;
+
+/**
+ * Asks Google whether the configured Gemini key is valid, with a short cache.
+ * Does not generate tokens — it only reads the model metadata.
+ */
+export async function verifyGeminiKey(): Promise<GeminiCheck> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return 'off';
+  if (
+    geminiCheckCache &&
+    geminiCheckCache.key === apiKey &&
+    Date.now() - geminiCheckCache.at < GEMINI_CHECK_TTL_MS
+  ) {
+    return geminiCheckCache.result;
   }
-  try {
-    const data = JSON.parse(res.body) as { choices?: { message?: { content?: string } }[] };
-    return data.choices?.[0]?.message?.content || null;
-  } catch {
-    console.warn('[ai] groq returned unparseable envelope');
-    return null;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel())}?key=${encodeURIComponent(apiKey)}`;
+  const res = await postJson(url, { method: 'GET' }, GEMINI_CHECK_TIMEOUT_MS);
+
+  let result: GeminiCheck;
+  if (!res) {
+    result = 'unreachable';
+  } else if (res.ok) {
+    result = 'ok';
+  } else if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) {
+    result = 'invalid';
+    console.warn('[ai] gemini key check rejected:', res.status, res.body.slice(0, 200));
+  } else {
+    result = 'unreachable';
+    console.warn('[ai] gemini key check http', res.status, res.body.slice(0, 200));
   }
+
+  geminiCheckCache = { key: apiKey, result, at: Date.now() };
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -412,16 +409,6 @@ export async function generateTurn(input: AiTurnInput): Promise<AiTurnOutput | n
       const parsed = parseAiOutput(raw, input, 'gemini');
       if (parsed) return parsed;
       console.warn('[ai] gemini output failed validation:', raw.slice(0, 200));
-    }
-  }
-
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  if (groqKey) {
-    const raw = await callGroq(groqKey, system, user, temperature, maxTokens);
-    if (raw) {
-      const parsed = parseAiOutput(raw, input, 'groq');
-      if (parsed) return parsed;
-      console.warn('[ai] groq output failed validation:', raw.slice(0, 200));
     }
   }
 

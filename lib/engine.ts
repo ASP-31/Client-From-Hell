@@ -930,8 +930,7 @@ function sanitizeLog(raw: unknown): LogEntry[] {
       if (!text) continue;
       const mood = isMood(item.mood) ? item.mood : 'neutral';
       if (item.kind === 'client') {
-        const source: AiSource =
-          item.source === 'gemini' || item.source === 'groq' ? item.source : 'scripted';
+        const source: AiSource = item.source === 'gemini' ? 'gemini' : 'scripted';
         out.push({ id, kind: 'client', day, clientId: item.clientId, text, mood, source, beat });
       } else {
         out.push({ id, kind: 'reaction', day, clientId: item.clientId, text, mood, beat });

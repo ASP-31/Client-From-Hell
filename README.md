@@ -19,7 +19,7 @@ npm run dev
 
 Open http://localhost:3000. No login, no tutorial — the first message starts the game.
 
-> No API keys needed to play. With `GEMINI_API_KEY` / `GROQ_API_KEY` unset, the game automatically runs on built-in scripted client messages and a deterministic local judge, so the full loop works offline.
+> No API keys needed to play. With `GEMINI_API_KEY` unset, the game automatically runs on built-in scripted client messages and a deterministic local judge, so the full loop works offline.
 
 ### Modes
 
@@ -60,15 +60,14 @@ One endpoint — `POST /api/turn` — handles everything. It is the only place t
 
 | Layer | Role |
 | --- | --- |
-| **Gemini** (`gemini-2.5-flash`, JSON response mode, thinking off) | Primary provider for `opening` (first message), `narrate` (client reaction to a button move) and `judge` (free-text reply). |
-| **Groq** (`llama-3.3-70b-versatile`, JSON object mode) | Automatic backup if Gemini fails, times out, rate-limits or returns invalid JSON. |
-| **Scripted fallback** | Hardcoded in-character lines and a deterministic heuristic judge (`lib/judge.ts`). Used when keys are missing or both providers fail — the game never blocks on AI. |
+| **Gemini** (`gemini-2.5-flash`, JSON response mode, thinking off) | Provider for `opening` (first message), `narrate` (client reaction to a button move) and `judge` (free-text reply). |
+| **Scripted fallback** | Hardcoded in-character lines and a deterministic heuristic judge (`lib/judge.ts`). Used when the key is missing or Gemini fails — the game never blocks on AI. |
 
 **What the AI does:** writes every client message in that client's fixed persona (1–2 sentences), reacts to button moves, and judges free-text replies for tone and content (polite, firm, rude, clever, off-topic).
 
 **What the AI never does:** control the game. For button moves the engine ignores AI numbers entirely. For free-text replies every AI-returned number is clamped to a per-verdict, per-client range before it touches state (e.g. an "accept" can never add more scope than the request's cost; a "charm" can never mint more cash than what's actually unpaid; patience can never exceed 100 or leave a client in an impossible state). Win/lose, invoices, nightly costs, client exits and scoring are all enforced in `lib/engine.ts`.
 
-Timeouts are 5.5s (Gemini) and 5s (Groq) per turn; the response includes `source` (`gemini` / `groq` / `scripted`) and `providers` flags so the UI can show which brain answered.
+The timeout is 5.5s (Gemini) per turn; the response includes `source` (`gemini` / `scripted`) and `providers` flags so the UI can show which brain answered.
 
 ---
 
@@ -96,7 +95,7 @@ lib/
   engine.ts             server-authoritative rules, clamps, night phase, scoring, sanitisation
   clients.ts            tunables, personas, request catalogue, daily plan builder
   judge.ts              local heuristic free-text judge + verdict classifier
-  ai.ts                 Gemini + Groq REST calls, prompt builders, output validation, fallbacks
+  ai.ts                 Gemini REST calls, prompt builders, output validation, fallbacks
   replies.ts            scripted in-character lines
   rng.ts                seeded deterministic RNG (daily runs + quote/ghost rolls)
   mood.ts, format.ts, storage.ts, types.ts
@@ -118,13 +117,11 @@ Copy `.env.example` to `.env.local` and fill in what you have. Everything is opt
 
 | Variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Primary AI provider key (Google AI Studio). |
+| `GEMINI_API_KEY` | AI provider key (Google AI Studio). |
 | `GEMINI_MODEL` | Override Gemini model. Default `gemini-2.5-flash`. |
-| `GROQ_API_KEY` | Backup AI provider key (Groq). |
-| `GROQ_MODEL` | Override Groq model. Default `llama-3.3-70b-versatile`. |
 | `NEXT_PUBLIC_SITE_URL` | Optional canonical origin for social metadata. Inferred on Vercel from `VERCEL_PROJECT_PRODUCTION_URL`; falls back to `http://localhost:3000`. |
 
-The landing screen shows a pill with the active AI source ("Gemini + Groq", "Scripted mode", etc.) so judges can see at a glance what's answering.
+The landing screen shows a pill with the active AI source ("AI live · Gemini", "Scripted mode", etc.) so judges can see at a glance what's answering.
 
 ---
 
@@ -157,7 +154,7 @@ The spread is the point: thoughtful balancing (mostly accepting, pushing back ri
 
 1. Push this repo to GitHub (or run `vercel` from this folder).
 2. Import it in Vercel — zero config needed (Next.js App Router; `/api/turn` runs on the Node.js runtime with `maxDuration = 20`).
-3. Add `GEMINI_API_KEY` and `GROQ_API_KEY` in Project Settings → Environment Variables (both optional but recommended for the full AI experience).
+3. Add `GEMINI_API_KEY` in Project Settings → Environment Variables (optional but recommended for the full AI experience).
 4. Deploy. `NEXT_PUBLIC_SITE_URL` is not required on Vercel.
 
 ---
@@ -165,5 +162,5 @@ The spread is the point: thoughtful balancing (mostly accepting, pushing back ri
 ## Known limitations
 
 - **No persistent leaderboard.** Daily runs are deterministic and shareable, but scores live on the player's device; the optional Supabase leaderboard from the GDD is not included.
-- **Free-text judging without keys** uses a deterministic keyword/pattern heuristic rather than an LLM — good enough to be fair and fun, but the real nuance comes from Gemini/Groq.
+- **Free-text judging without keys** uses a deterministic keyword/pattern heuristic rather than an LLM — good enough to be fair and fun, but the real nuance comes from Gemini.
 - **Client state is trusted for shape, not values.** The API validates and clamps incoming state, but as a single-player local-state game it does not (and cannot) stop a determined player from editing their own saved run. Daily mode fairness relies on the seed, not on anti-cheat.
