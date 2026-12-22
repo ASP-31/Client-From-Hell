@@ -10,7 +10,9 @@ import {
   loadSoundEnabled,
   playBuzz,
   playCoin,
+  playLose,
   playPop,
+  playWin,
   setSoundEnabled,
   syncSound,
 } from '@/lib/sound';
@@ -391,6 +393,8 @@ export function GameClient() {
       if (ended) {
         await sleep(OVERLAY_DELAY_MS);
         if (flowRef.current !== flow) return;
+        if (next.outcome?.result === 'won') playWin();
+        else playLose();
         setAwaiting(false);
         setPhase('over');
         return;
@@ -517,6 +521,10 @@ export function GameClient() {
           <span className="mode-tag" data-mode={state.mode} title={state.mode === 'daily' ? 'Everyone gets the same run today' : 'A fresh randomised run'}>
             <Icon name={state.mode === 'daily' ? 'clock' : 'refresh'} size={12} />
             {modeBadge}
+          </span>
+          <span className="day-tag" title="How far you are in the run">
+            <Icon name="clock" size={12} />
+            Day {Math.max(1, Math.min(state.day, DAYS))} of {DAYS}
           </span>
         </div>
         <div className="topbar-right">

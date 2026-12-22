@@ -101,3 +101,24 @@ export function playBuzz(): void {
   if (!ac) return;
   tone(ac, { type: 'sawtooth', freq: 160, freqEnd: 110, duration: 0.16, peak: 0.045 });
 }
+
+/** Short rising fanfare when a run is won. */
+export function playWin(): void {
+  if (!enabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  tone(ac, { type: 'triangle', freq: 523, duration: 0.14, peak: 0.08 });
+  tone(ac, { type: 'triangle', freq: 659, startAt: 0.11, duration: 0.14, peak: 0.08 });
+  tone(ac, { type: 'triangle', freq: 784, startAt: 0.22, duration: 0.14, peak: 0.085 });
+  tone(ac, { type: 'triangle', freq: 1047, startAt: 0.33, duration: 0.36, peak: 0.09 });
+}
+
+/** Soft falling notes when a run ends in a loss. */
+export function playLose(): void {
+  if (!enabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  tone(ac, { type: 'triangle', freq: 392, duration: 0.22, peak: 0.07 });
+  tone(ac, { type: 'triangle', freq: 311, startAt: 0.16, duration: 0.24, peak: 0.07 });
+  tone(ac, { type: 'triangle', freq: 233, startAt: 0.34, duration: 0.4, peak: 0.075 });
+}

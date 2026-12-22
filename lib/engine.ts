@@ -579,7 +579,7 @@ export function resolveMove(prev: GameState, move: MoveInput, opts: ResolveOptio
   const chips: EffectChip[] = [];
   if (appliedScope !== 0) {
     chips.push(
-      chip('scope', appliedScope, `Scope ${signed(appliedScope)}`, appliedScope > 0 ? 'bad' : 'good'),
+      chip('scope', appliedScope, `Scope ${signed(appliedScope)} → ${newScope}`, appliedScope > 0 ? 'bad' : 'good'),
     );
   }
   if (appliedPatience !== 0) {
@@ -587,12 +587,14 @@ export function resolveMove(prev: GameState, move: MoveInput, opts: ResolveOptio
       chip(
         'patience',
         appliedPatience,
-        `Patience ${signed(appliedPatience)}`,
+        `Patience ${signed(appliedPatience)} → ${newPatience}`,
         appliedPatience > 0 ? 'good' : 'bad',
       ),
     );
   }
-  if (cashDelta > 0) chips.push(chip('cash', cashDelta, `Cash +${money(cashDelta)}`, 'good'));
+  if (cashDelta > 0) {
+    chips.push(chip('cash', cashDelta, `Cash +${money(cashDelta)} → ${money(state.cash)}`, 'good'));
+  }
   if (invoiceAdded > 0) chips.push(chip('invoice', invoiceAdded, `IOU +${money(invoiceAdded)}`, 'neutral'));
 
   state.log.push({
